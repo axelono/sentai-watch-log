@@ -218,7 +218,7 @@ function feeder(frame, button) {
   const thunk = a => frame.animate([0, a, -a * 0.35, a * 0.15, 0].map(y => ({ translate: `0 ${y}px` })), { duration: 420, easing: 'ease-out' });
   // One episode at a time until it is where the button says; the further behind, the faster.
   async function eat() {
-    if (busy || waiting) return; const lights = stage > 1; if (!seen || !moving()) { eaten = gone(); open = shiver = 0; if (stage === 4) { ringLights(); says(); } draw(); return; } if (stage === 4) { sweep(); return; } busy = true;
+    if (busy || waiting) return; const lights = stage > 1; if (!seen || !moving()) { eaten = gone(); open = shiver = 0; if (stage === 4) ringLights(); says(); draw(); return; } if (stage === 4) { sweep(); return; } busy = true;
     while (Math.abs(gone() - eaten) > 0.001) {
       const from = eaten, way = Math.sign(gone() - from), to = way > 0 ? Math.min(gone(), Math.floor(from + 1.001)) : Math.max(gone(), Math.ceil(from - 1.001)), gap = Math.abs(gone() - from), final = to >= total && way > 0, one = lights ? [1.25, 1.5][stage - 2] : GULP, sec = lights ? Math.max(0.24, one * (final ? 1.3 : 1) / Math.max(1, gap)) : final ? 1.15 : Math.max(0.09, GULP / Math.max(1, gap)); let hit = false;
       await run(sec, u => {
@@ -231,14 +231,14 @@ function feeder(frame, button) {
       if (final && lights) { await run(stage === 3 ? 1.9 : 1.2, u => { puff = u; }); nudge(3); }
       else if (final) { open = 0; nudge(9); await run(0.3, () => {}); await run(0.9, u => { open = u < 0.5 ? 0.8 * Math.sin(Math.PI * u * 2) : 0; hungry = 0; puff = u; }); puff = 0; nudge(3); } // and it says so
     }
-    if (!lights) await run(0.16, u => { open *= 1 - u; hungry = open; }); open = hungry = shiver = push = flow = puff = 0; draw(); busy = false; if (Math.abs(gone() - eaten) > 0.001) eat();
+    says(); if (!lights) await run(0.16, u => { open *= 1 - u; hungry = open; }); open = hungry = shiver = push = flow = puff = 0; draw(); busy = false; if (Math.abs(gone() - eaten) > 0.001) eat();
   }
   // ---------- the ring ----------
   // What the picture says while the ring is on its way: a number keeps its old look until the ring has gone over it. Only the look:
   // the words themselves are the page's (log-button.js). On a preview, where nothing is logged, it goes on saying the next one.
   const count = () => document.querySelector('#episodes strong'), ep = () => button.querySelector('.log-ep');
   const say = (e, text, hold) => { if (!e) return; if (!hold && e.textContent === String(text)) { delete e.dataset.as; return; } if (!e.dataset.as) { const q = getComputedStyle(e); e.style.setProperty('--as', q.color); e.style.setProperty('--as-glow', q.textShadow); } e.dataset.as = text; };
-  const says = () => { if (stage !== 4) { for (const e of [count(), ep()]) if (e) delete e.dataset.as; } else if (extra) { say(count(), eaten); say(ep(), `EP ${Math.min(total, eaten + 1)}`); } };
+  const says = () => { if (!extra) { for (const e of [count(), ep()]) if (e) delete e.dataset.as; } else { say(count(), eaten); say(ep(), `EP ${Math.min(total, eaten + 1)}`); } };
   const glide = u => lerp(u, soft(u), 0.45), line4 = e => { const q = e?.getBoundingClientRect(); return q?.height ? clamp(((q.top + q.bottom) / 2 - frame.getBoundingClientRect().top - L.from - L.ry) / (L.to - L.from), 0, 1) : 0.6; };
   const home = async (sec = 1.3) => { const a = pos; await run(sec, u => { pos = a * (1 - soft(u)); ghost = 1 - 0.55 * Math.sin(Math.PI * u) * Math.min(1, a * 2); }); pos = 0; ghost = 1; };
   async function sweep() {
@@ -271,5 +271,5 @@ function feeder(frame, button) {
   }
   new MutationObserver(hear).observe(button, { attributes: true, childList: true, attributeFilter: ['data-state', 'hidden'] }); new ResizeObserver(paint).observe(frame); document.fonts?.ready.then(paint);
   new IntersectionObserver(([e]) => { seen = e.isIntersecting; soon(); }, { threshold: 0.15 }).observe(frame);
-  return { dress(now) { if (stage === now) return; stage = now; hear(); paint(); says(); }, more() { extra++; if (gone() === eaten && !busy) extra--; else eat(); }, back() { extra--; eat(); }, last() { extra = 0; extra = total - 1 - gone(); eaten = gone(); if (stage === 4) { ringLights(); says(); } draw(); }, fresh() { if (busy) { setTimeout(() => set.fresh(), 300); return; } extra = 0; extra = -gone(); wind(); } };
+  return { dress(now) { if (stage === now) return; stage = now; hear(); paint(); says(); }, more() { extra++; if (gone() === eaten && !busy) extra--; else eat(); }, back() { extra--; eat(); }, last() { extra = 0; extra = total - 1 - gone(); eaten = gone(); if (stage === 4) ringLights(); says(); draw(); }, fresh() { if (busy) { setTimeout(() => set.fresh(), 300); return; } extra = 0; extra = -gone(); wind(); says(); } };
 }
