@@ -39,7 +39,7 @@ export async function play({ key, slot, season, launch = false, hold, state }) {
   const drop = bookDrop({ c, W, H, wide, season, y0, stage: state.stage ?? 0, era, design, seat, went, ride: { X: tubeX, big, y0: ride0, y1: ride1, way: ride.way } });
   const BEAT = Object.fromEntries(Object.entries(BEATS).map(([k, v]) => [k, v + (v >= BEATS.go ? drop.wait : 0) + (v > BEATS.go ? ride.late : 0)]));
   const end = BEAT.end + (launch ? 5.2 : 0), clock = canvas.animate([{ opacity: 1 }, { opacity: 1 }], { duration: end * 1000, fill: 'both' });
-  const ridden = t => { const b = drop.place(ride.way(1, BEAT.fly), Math.min(t, BEAT.fly)); return b.open ? { ...b, open: 1 - up(t, BEAT.fly, BEAT.book - 0.04), wind: 1 - at(t, BEAT.arrive, BEAT.book - 0.1) } : b; }, shelf = bookShelf({ c, slot, season, wide, from: () => ridden(BEAT.book), picture: drop.picture });
+  const ridden = t => { const b = drop.place(ride.way(1, BEAT.fly), Math.min(t, BEAT.fly)); if (b.lit) b.lit = 1 - up(t, BEAT.fly, BEAT.book - 0.04); return b.open ? { ...b, open: 1 - up(t, BEAT.fly, BEAT.book - 0.04), wind: 1 - at(t, BEAT.arrive, BEAT.book - 0.1) } : b; }, shelf = bookShelf({ c, slot, season, wide, from: () => ridden(BEAT.book), picture: drop.picture });
   key.style.visibility = 'hidden';
   slot.dataset.case = 'open';
   setDoor(0);
@@ -73,7 +73,7 @@ export async function play({ key, slot, season, launch = false, hold, state }) {
     if (k.a > 0) ride.front(k);
     if (go > 0 && go < 1) ride.air(k);
     if (s > 0 && s < drop.until) drop.draw(s, sy, t);
-    if (book?.falling) drop.put(book, sy, t);
+    if (book?.falling) drop.put(fly > 0 ? ridden(t) : book, sy, t);
     if (s > 0 && s < drop.until) drop.over?.(s, sy);
     if (fly > 0 && fly < 1) for (let i = 0; i < 26; i++) { const u = frac(noise(i) + t * 0.9), a = noise(i + 9) * tau; glow(c, x + Math.cos(a) * size * 0.5 * u, Y + Math.sin(a) * size * 0.5 * u + 30 * u, 7 * (1 - u), i % 2 ? '#fff3c8' : design.accent, 1 - u); }
 
