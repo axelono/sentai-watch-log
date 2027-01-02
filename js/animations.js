@@ -67,7 +67,7 @@ async function flyHome(turn, slot) {
 // open gaps where a full-window effect no longer covers the page. Wheel, touch and scroll keys are ignored until
 // the landing ends; the page doesn't switch to overflow:hidden, because the scrollbar vanishing on desktop would
 // shift the layout mid-effect.
-function holdScroll(stage, rackKey) {
+export function holdScroll(stage, rackKey) {
   const box = stage.getBoundingClientRect();
   const bottom = rackKey.getBoundingClientRect().bottom;
   // Frame both ends of the install before page-wide effects measure the window.

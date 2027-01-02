@@ -79,6 +79,7 @@ export function update(now) {
 let still = false;
 export function quiet(on) { if (on !== still) { still = on; if (on) hold(); else release(); } }
 export const sendOff = options => play({ ...options, state });
+export const seasonsNow = () => state?.seasons ?? []; // for the preview bar
 // An episode's worth of work on the part, close up on the workbench: from that many episodes to where the log is now.
 export const work = from => closeUp(from, state?.work, state?.stage ?? 0);
 // The first time the workbench comes into view, it shows the last episode's job once more.

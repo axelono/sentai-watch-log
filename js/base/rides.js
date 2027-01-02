@@ -83,7 +83,7 @@ function cart(r) {
     c.restore();
   };
   return {
-    late: 1.3,
+    late: 1.9, // it sets off slowly: somebody has to catch up with it (book-drop.js)
     way: (u, t) => { const [x, y, z] = rail(u), a = u * n * tau, slope = Math.atan2(drop / (n * tau), R * Math.abs(Math.cos(a)) + 60) * (Math.cos(a) > 0 ? 1 : -1) * Math.min(1, u * 14, (1 - u) * 14); return { x, y: y - foot + Math.sin(t * 31) * 1.1 * Math.sin(u * Math.PI), tilt: slope * 0.34 + 0.09 * Math.sin(a) * Math.sin(u * Math.PI), size: B * wide(z) * 0.94, z }; },
     back(k) {
       const top = Math.max(-40, r.y0 + foot * 0.2 - k.sy), end = Math.min(r.H + 40, r.y1 + B * 0.5 - k.sy); strip(k, false);
@@ -106,6 +106,15 @@ function cart(r) {
       const bend = 1 - Math.abs(k.z), s = Math.sign(Math.sin(k.u * n * tau)) || 1; c.save(); c.globalCompositeOperation = 'lighter'; for (let i = 0; i < 22; i++) { const u = frac(noise(i) + k.t * (1.6 + noise(i + 2))), x = k.x + s * B * 0.2 + s * u * B * (0.2 + 0.5 * noise(i + 4)), y = k.y - k.sy + foot * 0.95 - u * B * 0.4 * noise(i + 6) + u * u * B * 0.5; line(c, [[x, y], [x - s * 9 * (1 - u), y - 5 * (1 - u)]], rgba(i % 3 ? '#ffd27a' : '#fff6d8', (1 - u) * bend * k.go), 2.2 * (1 - u) + 0.6); } c.restore();
     },
   };
+}
+
+// An arm like those of the line, from its foot at a to its jaws at b (screen pixels): L how long each half of it is, side which
+// way its elbow points, jaw how far each claw is from the middle, drop how far down they reach.
+export function robotArm(c, a, b, { L, side = 1, jaw, drop, accent }) {
+  const Y = ['#ffd75a', '#f2ab1d', '#a86a08'], d = clamp(Math.hypot(b[0] - a[0], b[1] - a[1]), 12, L * 2 - 2), to = Math.atan2(b[1] - a[1], b[0] - a[0]), q = to + side * Math.acos(clamp(d / (2 * L), -1, 1)), el = [a[0] + Math.cos(q) * L, a[1] + Math.sin(q) * L];
+  const limb = (p, r, w0, w1) => { const v = [r[0] - p[0], r[1] - p[1]], l = Math.hypot(...v) || 1, m = [-v[1] / l, v[0] / l]; poly(c, [[p[0] + m[0] * w0, p[1] + m[1] * w0], [r[0] + m[0] * w1, r[1] + m[1] * w1], [r[0] - m[0] * w1, r[1] - m[1] * w1], [p[0] - m[0] * w0, p[1] - m[1] * w0]], fade(c, p[0] - m[0] * w0, p[1] - m[1] * w0, p[0] + m[0] * w0, p[1] + m[1] * w0, ...Y), '#231a08', 2); };
+  box(c, a[0] - 20, a[1] - 7, 40, 22, 5, fade(c, a[0] - 20, 0, a[0] + 20, 0, ...STEEL)); disc(c, ...a, 16, '#14171b'); disc(c, ...a, 13.5, fade(c, a[0] - 14, a[1] - 14, a[0] + 14, a[1] + 14, ...Y)); limb(a, el, 10, 8); limb(el, b, 8, 5.5); disc(c, ...el, 11.5, '#14171b'); disc(c, ...el, 9.5, fade(c, el[0] - 9, el[1] - 9, el[0] + 9, el[1] + 9, ...STEEL)); disc(c, ...el, 3.4, accent); disc(c, ...a, 4.5, '#3a2a08');
+  bar(c, [b[0] - jaw, b[1]], [b[0] + jaw, b[1]], 8, IRON); disc(c, ...b, 7, fade(c, b[0] - 7, 0, b[0] + 7, 0, ...STEEL)); for (const e of [-1, 1]) { bar(c, [b[0] + e * jaw, b[1]], [b[0] + e * jaw * 0.96, b[1] + drop], 5.5, IRON); disc(c, b[0] + e * jaw * 0.96, b[1] + drop, 3.2, accent); }
 }
 
 // ---------- the assembly line: belts that run back and forth, and an arm that hands it down from each to the next ----------

@@ -1,6 +1,6 @@
 // The season's send-off (Axel, 2026-12-20: "Both, chained"). It plays after the key animation has ended, never over it:
 // the key lifts out of the bench into what this stage of the base sends it down in (rides.js), a shutter seals the empty
-// socket, a mechanic drops the season's logbook in after it (book-drop.js), it goes down through the floors to the vault with the page riding along, the great door swings open, and the key's case closes and locks behind
+// socket, the season's logbook is brought to it (book-drop.js, another way in each base), it goes down through the floors to the vault with the page riding along, the great door swings open, and the key's case closes and locks behind
 // its brass nameplate. The launch key's send-off ends with the whole collection lighting up, first case to last.
 // One Web Animation is its clock, like the keys' own scenes, so pausing or speeding up the page's timeline works on it.
 import { clamp, lerp, tau, noise, rgba, light, fade, line, disc, glow, frac, ease, floorOf, wake } from './engine.js';
@@ -9,7 +9,7 @@ import { setDoor } from './vault.js';
 import { socketSeal, labels } from '../view.js';
 import { rideColours } from './festive.js';
 import { RIDES } from './rides.js';
-import { bookDrop, DROP, bookShelf, SHELVED } from './book-drop.js';
+import { bookDrop, bookShelf, SHELVED } from './book-drop.js';
 
 const at = (t, a, b) => clamp((t - a) / (b - a), 0, 1), up = (t, a, b) => ease(at(t, a, b));
 const GOLD = ['#fff0b0', '#e3ae3c', '#8f5f12'];
@@ -34,12 +34,12 @@ export async function play({ key, slot, season, launch = false, hold, state }) {
   const big = wide ? 176 : 150, tubeX = wide ? from.x : W / 2, vault = floorOf('vault'), rb = boxOf(rail);
   const y1 = clamp(rb.y - H * 0.5, 0, document.documentElement.scrollHeight - H), ride0 = Math.max(from.y - 40, y0 + H * 0.36), ride1 = vault.top + (wide ? 84 : 70) + big * 0.62;
   const seal = sealFor(launch), ride = RIDES[state.stage ?? 0]({ c, W, H, wide, big, X: tubeX, y0: ride0, y1: ride1, design, era, bulbs: rideColours(), make: state.stage ?? 0 }); // a holiday's lights and bow go on it
-  const BEAT = Object.fromEntries(Object.entries(BEATS).map(([k, v]) => [k, v + (v >= BEATS.go ? DROP : 0) + (v > BEATS.go ? ride.late : 0)]));
+  // the logbook joins the key once that is aboard (book-drop.js); the ride waits for it, or is caught up with
+  const seat = { x: tubeX, y: ride0, size: big, tilt: 0 }, CALL = BEATS.go - 0.45, LONG = BEATS.arrive - BEATS.go + ride.late, fallen = go => go * go * go * (go * (go * 6 - 15) + 10), went = u => { let a = 0, b = 1; for (let i = 0; i < 24; i++) { const m = (a + b) / 2; if (fallen(m) < u) a = m; else b = m; } return a * LONG; };
+  const drop = bookDrop({ c, W, H, wide, season, y0, stage: state.stage ?? 0, era, design, seat, went, ride: { X: tubeX, big, y0: ride0, y1: ride1, way: ride.way } });
+  const BEAT = Object.fromEntries(Object.entries(BEATS).map(([k, v]) => [k, v + (v >= BEATS.go ? drop.wait : 0) + (v > BEATS.go ? ride.late : 0)]));
   const end = BEAT.end + (launch ? 5.2 : 0), clock = canvas.animate([{ opacity: 1 }, { opacity: 1 }], { duration: end * 1000, fill: 'both' });
-  // the logbook joins the key once that is aboard: beside it, half behind it, low enough to sit in what carries them
-  const seat = { x: 0, y: 0, size: big }, CALL = BEATS.go - 0.45, number = state.seasons.indexOf(season) + 1;
-  const drop = bookDrop({ c, W, H, wide, season, number, y0, goal: () => ({ x: seat.x + seat.size * 0.13, y: seat.y - seat.size * 0.02, w: seat.size * 0.4, turn: 0.1 + (seat.tilt || 0) }) });
-  const ridden = () => { const on = ride.way(1, BEAT.fly); return { x: on.x + on.size * 0.13, y: on.y - on.size * 0.02, w: on.size * 0.4, turn: 0.1 + (on.tilt || 0) }; }, shelf = bookShelf({ c, slot, season, wide, from: ridden });
+  const ridden = t => { const b = drop.place(ride.way(1, BEAT.fly), Math.min(t, BEAT.fly)); return b.open ? { ...b, open: 1 - up(t, BEAT.fly, BEAT.book - 0.04), wind: 1 - at(t, BEAT.arrive, BEAT.book - 0.1) } : b; }, shelf = bookShelf({ c, slot, season, wide, from: () => ridden(BEAT.book), picture: drop.picture });
   key.style.visibility = 'hidden';
   slot.dataset.case = 'open';
   setDoor(0);
@@ -50,8 +50,8 @@ export async function play({ key, slot, season, launch = false, hold, state }) {
     const t = (clock.currentTime || 0) / 1000;
     c.clearRect(0, 0, W, H);
     // the page rides down with the capsule: a slow start, a fall, a soft stop
-    const go = at(t, BEAT.go, BEAT.arrive), sink = go * go * go * (go * (go * 6 - 15) + 10);
-    const s = t - CALL, sy = go > 0 ? lerp(y0, y1, sink) : drop.scroll(s); hold.to(sy); // everything is drawn against where the page was put, so the two never drift apart
+    const go = at(t, BEAT.go, BEAT.arrive), sink = fallen(go);
+    const s = t - CALL, sy = lerp(drop.scroll(s), y1, sink); hold.to(sy); // everything is drawn against where the page was put, so the two never drift apart
     seal(up(t, BEAT.seal, BEAT.seal + 0.75), up(t, BEAT.seal + 0.7, BEAT.seal + 1.15));
     setDoor(t < BEAT.door ? 0 : at(t, BEAT.door, BEAT.open + 0.35));
 
@@ -66,14 +66,15 @@ export async function play({ key, slot, season, launch = false, hold, state }) {
     // light from the season's own colour, following the key
     c.save(); c.globalCompositeOperation = 'lighter'; glow(c, x, Y, size * 1.25, design.base, 0.5 * rise * (1 - up(t, BEAT.home, BEAT.pane))); glow(c, x, Y, size * 0.8, light(design.accent, 0.3), 0.35 * rise * (1 - up(t, BEAT.home, BEAT.pane))); c.restore();
     if (inside > 0) ride.holder(hx, hy, on.size, ht, inside, false);
-    Object.assign(seat, { x, y: y + jolt, size, tilt }); const book = t < BEAT.book ? drop.book(s) : null, packed = book && !book.falling ? 1 - fly : 0;
-    if (book && !book.falling) drop.put(fly > 0 ? ridden() : book, sy);
+    Object.assign(seat, { x, y: y + jolt, size, tilt }); const book = t < BEAT.book ? drop.book(s, t) : null, packed = (book?.beside ?? 0) * (1 - fly);
+    if (book && !book.falling) drop.put(fly > 0 ? ridden(t) : book, sy, t);
     if (pic && t < BEAT.pane + 0.05) { c.save(); c.translate(x, Y + shelf.hop(t - BEAT.book)); c.rotate(tilt); c.shadowColor = 'rgba(0,0,0,.5)'; c.shadowBlur = 10; c.shadowOffsetY = 6; const w = size * 240 / 545; c.drawImage(pic, -w / 2 - size * 0.07 * packed, -size / 2, w, size); c.restore(); }
     if (inside > 0) ride.holder(hx, hy, on.size, ht, inside, true);
     if (k.a > 0) ride.front(k);
     if (go > 0 && go < 1) ride.air(k);
-    if (s > 0 && s < DROP) drop.draw(s, sy);
-    if (book?.falling || (book && s < 0)) drop.put(book, sy);
+    if (s > 0 && s < drop.until) drop.draw(s, sy, t);
+    if (book?.falling) drop.put(book, sy, t);
+    if (s > 0 && s < drop.until) drop.over?.(s, sy);
     if (fly > 0 && fly < 1) for (let i = 0; i < 26; i++) { const u = frac(noise(i) + t * 0.9), a = noise(i + 9) * tau; glow(c, x + Math.cos(a) * size * 0.5 * u, Y + Math.sin(a) * size * 0.5 * u + 30 * u, 7 * (1 - u), i % 2 ? '#fff3c8' : design.accent, 1 - u); }
 
     if (t >= BEAT.book && t < BEAT.pane + 0.05) shelf.draw(t - BEAT.book, sy);
