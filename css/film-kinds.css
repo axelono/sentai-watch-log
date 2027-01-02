@@ -135,3 +135,4 @@
 .detail-specials li[data-status="skipped"] { border-left-style:dashed } .detail-specials li[data-status="skipped"] > span { font-weight:400; color:#cfcab9 }
 .film-again { display:flex; flex-wrap:wrap; gap:8px; margin-top:5px } .film-again button { min-height:36px; padding:4px 13px 6px; border:1px solid #8b8f84; border-radius:5px; background:#2b3138; color:#fff4cf; font:700 16px/1.1 var(--font-plate); cursor:pointer }
 .film-again button:hover { background:#3a424b } .film-again button:focus-visible { outline:3px solid #fff3c4; outline-offset:2px } .film-again button:disabled { opacity:.5; cursor:progress } .detail-specials small:focus { outline:none }
+#specials .films-away { display:flex; flex-wrap:wrap; align-items:center; gap:6px 8px; margin-top:6px } .films-away .film-skip { margin:0 }

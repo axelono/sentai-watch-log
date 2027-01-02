@@ -3,7 +3,7 @@
 // pressed: as a cinema ticket, a tape, a disc or a clipping from the TV page (js/film-kinds.js). That marks it watched ("special <id>", sent like an episode, js/log-button.js). It
 // never touches the episode button. With nothing out, the line under it says when the next film comes.
 // On the sample page and on previews it goes through all of it too, saves nothing, and is taped back up.
-import { byId, make, still } from './dom.js';
+import { byId, make, press, still } from './dom.js';
 import { notForMe, pocket, unpocket } from './film-away.js';
 import { hang, kindOf } from './film-kinds.js';
 import { allSettled, filmsOut, nextFilm, opened } from './films-out.js';
@@ -43,10 +43,19 @@ export function showFilms(seasons, specials) {
   const done = specials.filter(film => film.status === 'done').length, away = specials.filter(film => film.status === 'skipped').length, next = nextFilm(seasons, specials);
   const now = seasons.find(s => s.status !== 'done'), season = seasons.find(s => s.id === next?.shows_after.season);
   const lines = ['Films · ' + done + ' / ' + (specials.length - away) + ' watched'];
-  if (away) lines.push(away + ' put away, in ' + (away > 1 ? 'their seasons’' : 'its season’s') + ' details');
   if (out.length > SHOWN) lines.push((out.length - SHOWN) + ' more out');
   if (next) lines.push('Next one after ' + (season === now ? '' : (season.short ?? season.title) + ' ') + 'EP ' + next.shows_after.episode);
   byId('specials').replaceChildren(...lines.map(text => make('span', '', text)));
+  if (away) {
+    // what was put away is in its season's details: one button for each season that has some (js/hq.js opens them)
+    const row = make('span', 'films-away', 'Put away:');
+    for (const s of seasons) {
+      const n = specials.filter(film => film.status === 'skipped' && film.after === s.id).length;
+      if (n) row.append(press('film-skip', '', () => dispatchEvent(new CustomEvent('sentai:details', { detail: s }))));
+      if (n) row.lastChild.textContent = (s.short ?? s.title) + ' · ' + n;
+    }
+    byId('specials').append(row);
+  }
 }
 
 async function tear(button, film, seasons, specials) {

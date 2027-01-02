@@ -180,6 +180,7 @@ export function showHQ({seasons, specials = [], current, rankings = [], special_
     });
     rack.append(button);
   });
+  addEventListener('sentai:details', ({detail}) => { select(detail); openDetails(); }); // from the films that were put away (js/films.js)
   // Season details: beside the robot on wide screens, a sheet from the bottom of the window on phones (in the browser's
   // top layer, so no floor can cover it). The sheet also closes with a tap outside, Back's Escape or a pull downwards.
   const panel = byId('panel'), isSheet = () => panel.hasAttribute('popover');
