@@ -48,6 +48,7 @@ describe('button titles', () => {
     assert.ok(app.includes("command = 'episode ' + season.id + ' ' + n;"));
     assert.ok(app.includes('dispatchLog(command, '));
     assert.ok(readFileSync(join(ROOT, 'js', 'films.js'), 'utf8').includes("send('special ' + film.id, "));
+    assert.ok(readFileSync(join(ROOT, 'js', 'films.js'), 'utf8').includes("send('skip ' + film.id, "));
     const wf = readFileSync(join(ROOT, '.github', 'workflows', 'log-from-issue.yml'), 'utf8');
     assert.ok(wf.includes("format('log: {0}', inputs.command)"));
   });

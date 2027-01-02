@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 export const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const STATUSES = ['done', 'next', 'planned', 'watching'];
 const ERAS = ['Heisei', 'Reiwa', 'Showa'];
+const SPECIAL_STATUSES = [...STATUSES, 'skipped'].sort(); // put away unwatched ("not for me")
 const SPECIAL_TYPES = ['movie', 'special', 'vcinema', 'vs'];
 const SPECIAL_FORMATS = ['3d', 'cinema', 'disc', 'tape', 'tv']; // how it first came out: what hangs on the page's screen
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
@@ -90,7 +91,7 @@ const SPECIAL_FIELDS = [
   ['released', true, false, isDay, 'a date like "1980-07-12"'],
   ['after', true, false, isText, 'a season id'],
   ['shows_after', true, false, (v) => isObject(v) && isText(v.season) && isInt(v.episode) && v.episode >= 1, '{ season, episode }'],
-  ['status', true, false, (v) => STATUSES.includes(v), oneOf(STATUSES)],
+  ['status', true, false, (v) => SPECIAL_STATUSES.includes(v), oneOf(SPECIAL_STATUSES)],
   ['note', false, true, isText, 'a non-empty string or null'],
 ];
 

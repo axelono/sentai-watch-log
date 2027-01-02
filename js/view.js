@@ -6,7 +6,7 @@ import { countUp } from './animations.js';
 import { opened } from './films-out.js';
 import { JOBS, jobOf, piece, pieceReady, layOut } from './partwork.js';
 
-export const labels = { planned: 'Unwatched', next: 'Unwatched', watching: 'In progress', done: 'Complete' };
+export const labels = { planned: 'Unwatched', next: 'Unwatched', watching: 'In progress', done: 'Complete', skipped: 'Put away' };
 
 // The header's running total. Sample data says so, because it looks just like the real thing.
 export function showTally(seasons, sample) {
@@ -167,7 +167,7 @@ export function rackSlot(season, {installed, installing}) {
 
 // Season details: chips for year, era, status and rank (coloured by data-kind), the episode bar,
 // the robot part, the install button and the specials that follow the season.
-export function renderDetails(season, {installed, launch = false, rank, partName, related, logbook, onReplay}) {
+export function renderDetails(season, {installed, launch = false, rank, partName, related, logbook, onReplay, onFilm = null, canBringBack = true}) {
   const details = byId('details');
   const chip = (text, kind) => {
     const node = element('span', text);
@@ -205,6 +205,28 @@ export function renderDetails(season, {installed, launch = false, rank, partName
       const row = element('li', '');
       row.dataset.status = s.status;
       row.append(element('span', s.title), element('small', placement + ' · ' + labels[s.status]));
+      // put away with "Not for me" (js/film-away.js): here it can come back, or count as watched after all
+      const secondThoughts = () => {
+        const both = element('div', ''), small = row.querySelector('small');
+        both.className = 'film-again';
+        for (const [words, verb] of [...(canBringBack ? [['Bring it back', 'unspecial']] : []), ['I did watch it', 'special']]) {
+          const button = element('button', words);
+          button.type = 'button';
+          button.setAttribute('aria-label', words + ': ' + s.title);
+          button.onclick = async () => {
+            for (const b of both.children) b.disabled = true;
+            const done = await onFilm(s, verb, line => { small.textContent = line; });
+            if (!done) { for (const b of both.children) b.disabled = false; return; }
+            row.dataset.status = s.status;
+            small.textContent = placement + ' · ' + (verb === 'special' ? labels.done : 'Back on the screen');
+            small.tabIndex = -1; small.focus({ preventScroll: true });
+            both.remove();
+          };
+          both.append(button);
+        }
+        return both;
+      };
+      if (s.status === 'skipped' && onFilm) row.append(secondThoughts());
       list.append(row);
     }
     details.append(list);

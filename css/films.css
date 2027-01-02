@@ -1,10 +1,11 @@
 /* The films' own log (js/films.js): cinema tickets taped to the glass of the Now tracking screen. Tearing the stub off marks
    the film watched. The paper is the same at every stage: the crew keeps buying tickets however modern the set gets. */
-#films { position:relative; z-index:1; display:grid; gap:14px; margin:22px 0 16px }
+#films { position:relative; z-index:1; display:grid; gap:10px; margin:22px 0 16px }
 #specials span { display:block }
 #films[hidden] { display:none }
 .ticket { --season:#376EA7; --paper:#f3e2b4; position:relative; display:flex; width:100%; max-width:560px; min-height:88px; padding:0; border:0; background:none; color:#2b1b10; text-align:left; cursor:pointer; rotate:-1.1deg; filter:drop-shadow(0 5px 5px #000a); transition:translate .15s }
-.ticket:nth-child(even) { rotate:.9deg; justify-self:end }
+.film:nth-child(even) .ticket { rotate:.9deg }
+.film { position:relative; width:100%; max-width:560px } .film:nth-child(even) { justify-self:end }
 .ticket:hover { translate:0 -2px }
 .ticket:focus-visible { outline:3px solid #fff3c4; outline-offset:6px }
 /* two pieces of one sheet, with a row of holes between them and a bite out of each end of the row */

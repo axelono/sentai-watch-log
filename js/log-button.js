@@ -15,6 +15,7 @@
 // episode. Films have their own tickets (js/films.js) and never stand in its way. A tap that finishes a season waits for the new log to be live, then reloads, so the install plays.
 // A turned-down token is forgotten, and the next tap asks for a new one. Opening a "log: ..." issue by hand still works
 // (undo, rank, or logging from a device without a token); the workflow keeps its issue trigger.
+import { settled } from './films-out.js';
 import { byId, element } from './dom.js';
 import { dataFile, fetchLog } from './storage.js';
 import { showProgress } from './view.js';
@@ -52,7 +53,7 @@ function fill(button, {id, before, headline, kicker, name, off}) {
 // A page left open knows only its own log. Back on the screen after a while it looks at the log again, and opens afresh if
 // another device or tab has gone further. Behind is fine: what was just logged here takes a minute or two to be live.
 const AWAY = 60000;
-const far = ({seasons, specials}) => seasons.reduce((sum, s) => sum + (s.watched || 0), 0) + specials.filter(s => s.status === 'done').length;
+const far = ({seasons, specials}) => seasons.reduce((sum, s) => sum + (s.watched || 0), 0) + specials.filter(settled).length;
 let shown = null, left = 0;
 async function lookAgain() {
   if (document.hidden) { left = Date.now(); return; }
